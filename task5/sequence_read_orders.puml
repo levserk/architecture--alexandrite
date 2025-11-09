@@ -1,0 +1,28 @@
+@startuml
+title Чтение списка заказов
+
+actor Оператор
+participant "MES\n(frontend)" as MES
+participant "MES API" as API
+participant Redis
+participant "MES DB" as DB
+
+Оператор -> MES: Открывает страницу\nсо списком заказов
+MES -> API: GET /api/orders?status=IN_PROGRESS
+API -> Redis: GET "orders:in_progress:page_1"
+
+alt Cache Hit
+    Redis --> API: [данные заказов]
+else Cache Miss
+    Redis --> API: NULL
+    API -> DB: SELECT * FROM orders\nWHERE status='IN_PROGRESS'\nLIMIT 20
+    DB --> API: [данные из БД]
+    API -> Redis: SET "orders:in_progress:page_1"\n[данные] EX 60
+    Redis --> API: OK
+end
+
+API --> MES: 200 OK [список заказов]
+MES --> Оператор: Показывает список\n(~50ms при hit, ~500ms при miss)
+
+@enduml
+

@@ -1,0 +1,33 @@
+@startuml
+title Изменение статуса заказа с инвалидацией кеша
+
+actor Оператор
+participant "MES\n(frontend)" as MES
+participant "MES API" as API
+participant Redis
+participant "MES DB" as DB
+
+Оператор -> MES: Берет заказ в работу
+MES -> API: PUT /api/orders/12345/status\n{status: "MANUFACTURING_STARTED"}
+
+API -> DB: UPDATE orders\nSET status='MANUFACTURING_STARTED'\nWHERE id=12345
+DB --> API: OK
+
+API -> Redis: DEL "orders:in_progress:page_*"
+Redis --> API: OK
+
+API -> Redis: DEL "order:12345"
+Redis --> API: OK
+
+API --> MES: 200 OK
+MES --> Оператор: Статус обновлен
+
+note right of Redis
+  При следующем запросе
+  списка заказов будет
+  cache miss и данные
+  обновятся из БД
+end note
+
+@enduml
+
